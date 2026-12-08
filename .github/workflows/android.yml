@@ -1,0 +1,48 @@
+name: Android APK (Proton VPN debug rebuild)
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - '.github/workflows/android.yml'
+  workflow_dispatch:
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Android SDK (preinstalled on runner)
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-36" "build-tools;36.0.0" "ndk;28.1.13356709"
+
+      - name: Build debug APK
+        run: env -u CI ./gradlew assembleProductionVanillaOpenSourceDebug --no-daemon --stacktrace
+
+      - name: Verify APK
+        run: |
+          APK=$(ls app/build/outputs/apk/productionVanillaOpenSource/debug/*.apk | head -n 1)
+          echo "APK=$APK"
+          ls -lh "$APK"
+          sha256sum "$APK"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging "$APK"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "$APK"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: proton-vpn-debug
+          path: app/build/outputs/apk/productionVanillaOpenSource/debug/*.apk
+          if-no-files-found: error
