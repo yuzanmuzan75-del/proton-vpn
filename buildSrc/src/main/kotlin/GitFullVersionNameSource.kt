@@ -40,7 +40,9 @@ abstract class GitFullVersionNameSource : ValueSource<String, GitFullVersionName
             ?.split(".")
             ?.map { it.toInt() }
         if (tagSplit == null || tagSplit.size < 2)
-            throw IllegalArgumentException("Tag doesn't match the version name pattern: $tag")
+            // Fallback for shallow checkouts without tags (fork builds):
+            // use the latest known release version instead of failing.
+            return "5.22.3.0"
 
         val major = tagSplit[0]
         val minor = tagSplit[1]
